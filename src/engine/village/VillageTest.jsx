@@ -21,7 +21,9 @@ function VillageTest() {
   const [hat, setHat] = useState('');
   const [ride, setRide] = useState('');
   const [industry, setIndustry] = useState('');
-  const [jobName, setJobName] = useState(''); // 직업 이름 → 직업별 일터 그림 (12/30)
+  const [jobName, setJobName] = useState('');
+  const [jobless, setJobless] = useState(false); // 일 찾는 중 → 일터 자리에 고용센터 (12/30)
+  const [severe, setSevere] = useState(false);   // 체력 아주 낮음 → 보건소 자리에 큰 병원 (12/30) // 직업 이름 → 직업별 일터 그림 (12/30)
   const [urban, setUrban] = useState(true);
   const [pet, setPet] = useState('');
   const [happy, setHappy] = useState(50);
@@ -72,6 +74,10 @@ function VillageTest() {
           <option value="rent">셋집</option>
           <option value="prison">교도소</option>
           <option value="barracks">군 부대</option>
+          <option value="navy">해군 기지</option>
+          <option value="airbase">공군 기지</option>
+          <option value="care">요양원</option>
+          <option value="refugee">피난촌</option>
         </select>
         탈것
         <select className="input" value={vehicle} onChange={(e) => setVehicle(e.target.value)}>
@@ -105,7 +111,7 @@ function VillageTest() {
         직업
         <select className="input" value={jobName} onChange={(e) => setJobName(e.target.value)}>
           <option value="">없음 (산업으로)</option>
-          {['어부', '농장 일꾼', '봉제 공장 노동자', '시장 상인', '가게 사장', '식당 요리사·종업원', '미용사', '배달 기사', '날품팔이', '용접공·배관공', '크리에이터·예술가', '회사원'].map((n) => <option key={n} value={n}>{n}</option>)}
+          {['어부', '농장 일꾼', '봉제 공장 노동자', '시장 상인', '가게 사장', '식당 요리사·종업원', '미용사', '배달 기사', '날품팔이', '용접공·배관공', '크리에이터·예술가', '회사원', '의사', '간호사'].map((n) => <option key={n} value={n}>{n}</option>)}
         </select>
         행복
         <select className="input" value={happy} onChange={(e) => setHappy(Number(e.target.value))}>
@@ -126,6 +132,12 @@ function VillageTest() {
           <option value="f">물고기 (어항)</option>
         </select>
         <label className="row">
+          <input type="checkbox" checked={jobless} onChange={(e) => setJobless(e.target.checked)} /> 일 찾는 중 (고용센터)
+        </label>
+        <label className="row">
+          <input type="checkbox" checked={severe} onChange={(e) => setSevere(e.target.checked)} /> 많이 아픔 (큰 병원)
+        </label>
+        <label className="row">
           <input type="checkbox" checked={urban} onChange={(e) => setUrban(e.target.checked)} /> 도시
         </label>
         <label className="row">
@@ -142,7 +154,7 @@ function VillageTest() {
             caption={code + ` · 테스트 (${age}세)`}
             myMessage={sent} others={others} house={{ tier, kind }} vehicle={vehicle || null}
             costume={{ hair: hair || null, top: top || null, hat: hat || null, ride: ride || null }}
-            industry={industry || null} jobName={jobName || null} urban={urban}
+            industry={industry || null} jobName={jobName || null} jobless={jobless} severe={severe} urban={urban}
             pet={pet ? { kind: pet[0], name: pet === 'd' ? '복찬' : '콩', coat: pet.split('-')[1] } : null}
             happiness={happy}
             family={[

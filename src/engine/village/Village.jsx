@@ -34,11 +34,25 @@ const idxOf = (id) => Math.max(0, PLACES.findIndex((p) => p.id === id));
 const UNIFORM = {
   prison: { top: { style: 'stripe', color: '#7d8794' }, hat: null, pants: '#6b7380', shoe: '#3a3a3a' },
   barracks: { top: { style: 'army', color: '#5a6b3a' }, hat: { style: 'army', color: '#5a6b3a' }, pants: '#4e5f36', shoe: '#2b2a28' },
+  // 12/30 해군 수병복 · 공군 정복
+  navy: { top: { style: 'sailor', color: '#f4f4f0' }, hat: { style: 'sailor', color: '#ffffff' }, pants: '#2f3b5c', shoe: '#1e1e24' },
+  airbase: { top: { style: 'airforce', color: '#5b7398' }, hat: { style: 'garrison', color: '#3f5272' }, pants: '#3f5272', shoe: '#1e1e24' },
 };
+// 12/30 일터 근무복: 의사·간호사가 일하러 보건소(큰 병원)에 있을 때 (아파서 간 때는 평소 옷)
+const JOB_WEAR = {
+  doctor: { top: { style: 'doctor', color: '#f8f8f6' }, hat: null, pants: '#5a6a8a', shoe: '#3a3a3a' },
+  nurse: { top: { style: 'nurse', color: '#9ec5f0' }, hat: { style: 'nursecap', color: '#ffffff' }, pants: '#9ec5f0', shoe: '#f4f4f0' },
+};
+function medWear(jobName) {
+  if (!jobName) return null;
+  if (/간호/.test(jobName)) return 'nurse';
+  return /의사|치과|약사|치료|보건|의료/.test(jobName) ? 'doctor' : null;
+}
 // parked: 집에 서 있을 때는 탈것에서 내림 (탈것은 집 앞에 세워 둠) / 교도소·군 부대에서는 탈것 없음
-function myLook({ gender, age, costume, kind, parked }) {
+// work: 일터 근무복 종류 (JOB_WEAR, 없으면 null) - 제복(교도소·군)이 먼저
+function myLook({ gender, age, costume, kind, parked, work }) {
   const look = lookOf({ gender, age, costume });
-  const u = UNIFORM[kind];
+  const u = UNIFORM[kind] || JOB_WEAR[work];
   if (parked || u) look.ride = null;
   return u ? { ...look, ...u } : look;
 }
@@ -1332,6 +1346,309 @@ function StudioScene({ c, deco, dark }) {
   );
 }
 
+// ───── 상황 장소 (12/30): 해군 기지 · 공군 기지 · 고용센터 · 큰 병원 · 요양원 · 피난촌 ─────
+//   해군·공군·요양원·피난촌은 교도소·군 부대처럼 '우리 집' 자리에 그려짐 (villageData.houseOf)
+//   고용센터는 일 없을 때 '일터' 자리, 큰 병원은 체력이 아주 낮을 때 '보건소' 자리
+const SIT_C = {
+  light: {
+    hull: '#8a93a0', hullD: '#6e7682', deck: '#b9bfc8', bridge: '#e6e9ee', pier: '#b8b4ae', pierD: '#9e9a94',
+    navy: '#2f3b5c', sailor: '#f4f4f0', cap: '#ffffff', blueRoof: '#4a6fa5', gold: '#f2c230', skin: '#f2c9a0',
+    tarmac: '#8e9096', line: '#ffffff', hangar: '#a9b0b8', hangarD: '#8a9098', jet: '#9aa3ae', jetD: '#6e7682', air: '#5b7398', airD: '#3f5272', sock: '#f2862e',
+    sign: '#4a7bd0', paper: '#ffffff', board: '#a8745a', shirt1: '#7bb35a', shirt2: '#e8584c', shirt3: '#9b6fd0',
+    hosp: '#f4f6f8', cross: '#e8584c', amb: '#ffffff', ambR: '#e8584c',
+    care: '#fbeedd', careRoof: '#c98a5a', rail: '#9aa0a8', chair: '#4a7bd0', flower1: '#f29ab0', flower2: '#f2c230', leaf: '#7bb35a',
+    tent: '#d9cdb0', tentD: '#b8aa88', tent2: '#e8e4dc', tank: '#4a7bd0', fire: '#f2862e', fireY: '#f2c230', smoke: '#cfc8c4', cloth1: '#e8584c', cloth2: '#4a9a7a', cloth3: '#f2c230',
+  },
+  dark: {
+    hull: '#5c6372', hullD: '#4a505e', deck: '#727a88', bridge: '#8a909e', pier: '#6e6c72', pierD: '#5c5a60',
+    navy: '#232c46', sailor: '#c8ccd8', cap: '#d8dce6', blueRoof: '#3a5582', gold: '#e0b028', skin: '#c9a07e',
+    tarmac: '#4a4c56', line: '#c8ccd8', hangar: '#6a707e', hangarD: '#565c68', jet: '#6c7482', jetD: '#4e5562', air: '#475a7a', airD: '#33425c', sock: '#b86a30',
+    sign: '#3f65a6', paper: '#c8ccd8', board: '#7a5a4a', shirt1: '#509250', shirt2: '#a44e49', shirt3: '#6d4e8e',
+    hosp: '#8a90a2', cross: '#c84a44', amb: '#c8ccd8', ambR: '#a8443c',
+    care: '#8a7f86', careRoof: '#7a5a4e', rail: '#6a707d', chair: '#3f65a6', flower1: '#a8687e', flower2: '#b79a40', leaf: '#509250',
+    tent: '#7e7660', tentD: '#625b4a', tent2: '#8a8680', tank: '#3f65a6', fire: '#f2862e', fireY: '#ffd98a', smoke: '#767b8f', cloth1: '#a44e49', cloth2: '#43836b', cloth3: '#b79a40',
+  },
+};
+
+// 서 있는 사람 (작은 픽셀, 옷 색만 다름) - 줄 선 사람 · 피난민
+function PxStand({ x, shirt, s, out }) {
+  return (
+    <g>
+      <PxBox x={x + 2} y={88} w={2} h={4} fill={s.navy} out={out} />
+      <PxBox x={x + 6} y={88} w={2} h={4} fill={s.navy} out={out} />
+      <PxBox x={x + 1} y={82} w={8} h={6} fill={shirt} out={out} />
+      <PxBox x={x + 2} y={77} w={6} h={5} fill={s.skin} out={out} />
+      <rect x={x + 2} y={77} width={6} height={2} fill={out} />
+    </g>
+  );
+}
+
+// 닻 (7 × 8칸)
+const ANCHOR = [[3, 0], [2, 1], [3, 1], [4, 1], [3, 2], [1, 3], [2, 3], [3, 3], [4, 3], [5, 3], [3, 4], [3, 5], [0, 5], [6, 5], [0, 6], [3, 6], [6, 6], [1, 7], [2, 7], [3, 7], [4, 7], [5, 7]];
+// 날개 마크 (12 × 5칸)
+const WING = [[5, 0], [6, 0], [0, 1], [1, 1], [2, 1], [4, 1], [5, 1], [6, 1], [7, 1], [9, 1], [10, 1], [11, 1], [1, 2], [2, 2], [3, 2], [4, 2], [5, 2], [6, 2], [7, 2], [8, 2], [9, 2], [10, 2], [3, 3], [4, 3], [5, 3], [6, 3], [7, 3], [8, 3], [5, 4], [6, 4]];
+
+// 위병소 (해군·공군 공용): 마크 판 + 문 + 창 2개
+function PxGatehouse({ s, roof, mark, out, dark }) {
+  return (
+    <g>
+      <PxBox x={130} y={50} w={60} h={42} fill={s.bridge} out={out} />
+      <PxBox x={126} y={46} w={68} h={4} fill={roof} out={out} />
+      <PxBox x={150} y={62} w={20} h={30} fill={s.deck} out={out} />
+      <PxWin x={138} y={58} w={10} h={8} out={out} dark={dark} lit />
+      <PxWin x={172} y={58} w={10} h={8} out={out} dark={dark} />
+      {mark}
+    </g>
+  );
+}
+
+// ① 해군 기지: 바다 + 군함 + 부두 + 닻 마크 위병소 + 수병
+function NavyScene({ c, dark }) {
+  const s = SIT_C[dark ? 'dark' : 'light'];
+  const out = dark ? PX_OUT.dark : PX_OUT.light;
+  const sailor = { olive: s.sailor, oliveD: s.navy, helm: s.cap, skin: s.skin };
+  return (
+    <g shapeRendering="crispEdges">
+      <rect x={0} y={60} width={320} height={26} fill={c.water} />
+      {[[24, 64], [210, 66], [270, 70], [120, 62]].map(([x, y]) => <rect key={x} x={x} y={y} width={14} height={1} fill="#ffffff" opacity={dark ? 0.3 : 0.7} />)}
+      {/* 군함 (뒤 왼쪽) */}
+      <PxBox x={10} y={70} w={104} h={12} fill={s.hull} out={out} />
+      <rect x={10} y={78} width={104} height={4} fill={s.hullD} />
+      <PxBox x={40} y={58} w={34} h={12} fill={s.deck} out={out} />
+      <PxBox x={50} y={48} w={16} h={10} fill={s.bridge} out={out} />
+      <rect x={54} y={51} width={8} height={2} fill={out} />
+      <rect x={57} y={34} width={2} height={14} fill={out} />
+      <rect x={52} y={38} width={12} height={1} fill={out} />
+      <PxBox x={84} y={64} w={14} h={6} fill={s.hullD} out={out} />
+      <rect x={98} y={66} width={12} height={2} fill={out} />
+      <rect x={22} y={73} width={2} height={4} fill="#ffffff" />
+      <rect x={26} y={73} width={2} height={4} fill="#ffffff" />
+      {/* 부두 */}
+      <PxBox x={0} y={86} w={320} h={6} fill={s.pier} out={out} />
+      {Array.from({ length: 16 }, (_, i) => <rect key={'p' + i} x={i * 20} y={86} width={1} height={6} fill={s.pierD} />)}
+      <PxGatehouse s={s} roof={s.blueRoof} out={out} dark={dark} mark={(
+        <g>
+          <PxBox x={155} y={51} w={10} h={10} fill={s.navy} out={out} />
+          {ANCHOR.map(([i, j]) => <rect key={'a' + i + '-' + j} x={157 + i} y={52 + j} width={1} height={1} fill={s.gold} />)}
+        </g>
+      )} />
+      {/* 깃대 */}
+      <rect x={236} y={30} width={2} height={56} fill={out} />
+      <PxBox x={238} y={31} w={16} h={10} fill={s.paper} out={out} />
+      <rect x={238} y={35} width={16} height={2} fill={s.navy} />
+      <PxSoldier x={112} m={sailor} out={out} />
+      <PxSoldier x={196} m={sailor} out={out} />
+    </g>
+  );
+}
+
+// ② 공군 기지: 둥근 격납고 + 활주로 + 전투기 + 관제탑 + 날개 마크 위병소 + 바람자루
+function PxJet({ x, y, s, out }) {
+  return (
+    <g>
+      <PxBox x={x} y={y + 4} w={52} h={5} fill={s.jet} out={out} />
+      <PxBox x={x + 4} y={y + 2} w={8} h={2} fill={s.air} out={out} />
+      <PxBox x={x + 18} y={y + 9} w={18} h={3} fill={s.jetD} out={out} />
+      <PxBox x={x + 40} y={y - 4} w={8} h={8} fill={s.jetD} out={out} />
+      <rect x={x - 3} y={y + 5} width={3} height={3} fill={out} />
+      <rect x={x + 52} y={y + 5} width={4} height={3} fill={s.sock} />
+      <rect x={x + 14} y={y + 13} width={2} height={4} fill={out} />
+      <rect x={x + 36} y={y + 13} width={2} height={4} fill={out} />
+    </g>
+  );
+}
+
+function AirbaseScene({ dark }) {
+  const s = SIT_C[dark ? 'dark' : 'light'];
+  const out = dark ? PX_OUT.dark : PX_OUT.light;
+  const airman = { olive: s.air, oliveD: s.airD, helm: s.airD, skin: s.skin };
+  return (
+    <g shapeRendering="crispEdges">
+      {/* 격납고 */}
+      <PxArc cx={60} y={92} rx={46} ry={30} fill={s.hangar} out={out} />
+      <PxBox x={34} y={70} w={52} h={22} fill={s.hangarD} out={out} />
+      {[0, 1, 2, 3].map((i) => <rect key={'h' + i} x={34} y={74 + i * 5} width={52} height={1} fill={out} opacity={0.4} />)}
+      {/* 관제탑 */}
+      <PxBox x={268} y={40} w={10} h={52} fill={s.hangar} out={out} />
+      <PxBox x={262} y={30} w={22} h={10} fill={dark ? GLASS.lit : GLASS.light} out={out} />
+      <PxBox x={260} y={27} w={26} h={3} fill={s.airD} out={out} />
+      {/* 활주로 + 전투기 */}
+      <PxBox x={0} y={86} w={320} h={6} fill={s.tarmac} out={out} />
+      {Array.from({ length: 11 }, (_, i) => <rect key={'r' + i} x={8 + i * 30} y={89} width={14} height={1} fill={s.line} />)}
+      <PxJet x={196} y={66} s={s} out={out} />
+      {/* 바람자루 */}
+      <rect x={300} y={60} width={1} height={26} fill={out} />
+      <PxBox x={301} y={60} w={10} h={4} fill={s.sock} out={out} />
+      <rect x={305} y={60} width={2} height={4} fill="#ffffff" />
+      <PxGatehouse s={s} roof={s.air} out={out} dark={dark} mark={(
+        <g>
+          <PxBox x={153} y={52} w={14} h={7} fill={s.airD} out={out} />
+          {WING.map(([i, j]) => <rect key={'w' + i + '-' + j} x={154 + i} y={53 + j} width={1} height={1} fill={s.gold} />)}
+        </g>
+      )} />
+      <PxSoldier x={112} m={airman} out={out} />
+    </g>
+  );
+}
+
+// ③ 고용센터 (일이 없을 때 일터 자리): 파란 간판 건물 + 구인 게시판 + 줄 선 사람들 + 벤치
+const POSTS = [[30, 60], [44, 62], [58, 59], [33, 72], [47, 74], [61, 71]];
+function JobCenterScene({ c, deco, dark }) {
+  const s = SIT_C[dark ? 'dark' : 'light'];
+  const out = dark ? PX_OUT.dark : PX_OUT.light;
+  return (
+    <g shapeRendering="crispEdges">
+      {/* 구인 게시판 */}
+      <rect x={30} y={82} width={2} height={10} fill={out} />
+      <rect x={70} y={82} width={2} height={10} fill={out} />
+      <PxBox x={26} y={56} w={50} h={26} fill={s.board} out={out} />
+      {POSTS.map(([x, y]) => (
+        <g key={x + '-' + y}>
+          <PxBox x={x} y={y} w={10} h={8} fill={s.paper} out={out} />
+          <rect x={x + 2} y={y + 2} width={6} height={1} fill={out} opacity={0.5} />
+          <rect x={x + 2} y={y + 4} width={4} height={1} fill={out} opacity={0.5} />
+        </g>
+      ))}
+      {/* 고용센터 건물 */}
+      <PxBox x={100} y={44} w={120} h={48} fill={c.wall} out={out} />
+      <PxBox x={96} y={40} w={128} h={4} fill={s.sign} out={out} />
+      <PxBox x={122} y={48} w={76} h={10} fill={s.sign} out={out} />
+      {[0, 1, 2, 3, 4].map((i) => <rect key={'t' + i} x={127 + i * 14} y={52} width={9} height={2} fill={s.paper} />)}
+      {[106, 122, 182, 198].map((x) => <PxWin key={x} x={x} y={64} w={12} h={10} out={out} dark={dark} lit={x === 122} />)}
+      <PxBox x={150} y={66} w={20} h={26} fill={dark ? GLASS.lit : GLASS.light} out={out} />
+      <rect x={160} y={66} width={1} height={26} fill={out} />
+      {/* 줄 선 사람들 */}
+      <PxStand x={226} shirt={s.shirt1} s={s} out={out} />
+      <PxStand x={240} shirt={s.shirt2} s={s} out={out} />
+      <PxStand x={254} shirt={s.shirt3} s={s} out={out} />
+      <PxSeat x={274} c={c} out={out} />
+      <PxDeco kind={deco} x={300} c={c} out={out} />
+    </g>
+  );
+}
+
+// ④ 큰 병원 (체력이 아주 낮을 때 보건소 자리): 높은 흰 건물 + 빨간 십자 + 유리 현관·차양 + 구급차
+function HospitalScene({ c, deco, dark }) {
+  const s = SIT_C[dark ? 'dark' : 'light'];
+  const out = dark ? PX_OUT.dark : PX_OUT.light;
+  return (
+    <g shapeRendering="crispEdges">
+      <PxDeco kind={deco} x={30} c={c} out={out} />
+      <PxBox x={84} y={22} w={152} h={70} fill={s.hosp} out={out} />
+      <PxBox x={80} y={18} w={160} h={4} fill={s.hullD} out={out} />
+      {/* 빨간 십자 */}
+      <PxBox x={152} y={24} w={16} h={16} fill={s.paper} out={out} />
+      <rect x={158} y={26} width={4} height={12} fill={s.cross} />
+      <rect x={154} y={30} width={12} height={4} fill={s.cross} />
+      {[44, 56].map((y, r) => [92, 108, 124, 184, 200, 216].map((x, i) => <PxWin key={x + '-' + y} x={x} y={y} w={10} h={7} out={out} dark={dark} lit={(r + i) % 3 === 0} />))}
+      {[92, 108, 124, 184, 200, 216].map((x, i) => <PxWin key={'b' + x} x={x} y={68} w={10} h={7} out={out} dark={dark} lit={i % 2 === 0} />)}
+      {/* 현관 차양 + 유리문 */}
+      <PxBox x={140} y={62} w={40} h={4} fill={s.cross} out={out} />
+      <PxBox x={146} y={68} w={28} h={24} fill={dark ? GLASS.lit : GLASS.light} out={out} />
+      <rect x={160} y={68} width={1} height={24} fill={out} />
+      {/* 구급차 */}
+      <PxBox x={250} y={72} w={40} h={14} fill={s.amb} out={out} />
+      <PxBox x={290} y={76} w={12} h={10} fill={s.amb} out={out} />
+      <PxWin x={293} y={78} w={7} h={4} out={out} dark={dark} />
+      <rect x={250} y={79} width={52} height={2} fill={s.ambR} />
+      <rect x={266} y={74} width={2} height={6} fill={s.ambR} />
+      <rect x={264} y={76} width={6} height={2} fill={s.ambR} />
+      <PxBox x={260} y={69} w={6} h={2} fill={s.ambR} out={out} />
+      <PxWheel cx={260} out={out} />
+      <PxWheel cx={292} out={out} />
+    </g>
+  );
+}
+
+// ⑤ 요양원: 낮고 긴 따뜻한 건물 + 경사로·난간 + 꽃밭 + 휠체어 + 벤치
+function PxWheelchair({ x, s, out }) {
+  return (
+    <g>
+      <PxBox x={x} y={80} w={10} h={2} fill={s.chair} out={out} />
+      <rect x={x + 9} y={72} width={2} height={10} fill={out} />
+      <rect x={x + 9} y={72} width={4} height={1} fill={out} />
+      <rect x={x + 2} y={84} width={6} height={6} fill={out} />
+      <rect x={x + 3} y={85} width={4} height={4} fill={s.rail} />
+      <rect x={x} y={89} width={2} height={2} fill={out} />
+    </g>
+  );
+}
+
+function NursingHomeScene({ c, dark }) {
+  const s = SIT_C[dark ? 'dark' : 'light'];
+  const out = dark ? PX_OUT.dark : PX_OUT.light;
+  return (
+    <g shapeRendering="crispEdges">
+      <PxTree x={14} c={c} out={out} />
+      <PxBox x={50} y={50} w={220} h={42} fill={s.care} out={out} />
+      <PxGable x={46} y={49} w={228} step={4} fill={s.careRoof} out={out} />
+      {[60, 80, 100, 120, 180, 200, 220, 240].map((x, i) => <PxWin key={'u' + x} x={x} y={56} w={12} h={8} out={out} dark={dark} lit={i % 3 === 0} />)}
+      {[60, 80, 100, 200, 220, 240].map((x, i) => <PxWin key={'d' + x} x={x} y={72} w={12} h={8} out={out} dark={dark} lit={i % 2 === 1} />)}
+      <PxDoor x={153} y={66} w={14} out={out} />
+      {/* 경사로 + 난간 */}
+      {Array.from({ length: 24 }, (_, i) => <rect key={'r' + i} x={128 + i} y={92 - Math.floor(i / 4)} width={1} height={Math.floor(i / 4)} fill={s.pierD} />)}
+      <rect x={128} y={82} width={24} height={1} fill={s.rail} />
+      <rect x={128} y={82} width={1} height={10} fill={s.rail} />
+      {/* 꽃밭 */}
+      <PxBox x={54} y={86} w={60} h={4} fill={WOOD} out={out} />
+      {Array.from({ length: 10 }, (_, i) => <rect key={'f' + i} x={57 + i * 6} y={83} width={3} height={3} fill={i % 2 ? s.flower1 : s.flower2} />)}
+      <PxWheelchair x={186} s={s} out={out} />
+      <PxSeat x={214} c={c} out={out} />
+      <PxTree x={290} c={c} out={out} />
+    </g>
+  );
+}
+
+// ⑥ 피난촌 (전쟁 중): 천막 여러 채 + 물탱크 + 빨랫줄 + 모닥불 · 연기 + 상자 + 사람들
+function PxTent({ x, w, h, fill, dark: shade, out }) {
+  const rows = Array.from({ length: h }, (_, k) => k);
+  return (
+    <g>
+      {rows.map((k) => {
+        const half = Math.round((w / 2) * ((k + 1) / h));
+        return <rect key={'o' + k} x={x + w / 2 - half - 1} y={92 - h + k - 1} width={half * 2 + 2} height={2} fill={out} />;
+      })}
+      {rows.map((k) => {
+        const half = Math.round((w / 2) * ((k + 1) / h));
+        return <rect key={k} x={x + w / 2 - half} y={92 - h + k} width={half * 2} height={1} fill={fill} />;
+      })}
+      <rect x={x + w / 2 - 3} y={92 - Math.floor(h / 2)} width={6} height={Math.floor(h / 2)} fill={shade} />
+    </g>
+  );
+}
+
+function RefugeeScene({ dark }) {
+  const s = SIT_C[dark ? 'dark' : 'light'];
+  const out = dark ? PX_OUT.dark : PX_OUT.light;
+  return (
+    <g shapeRendering="crispEdges">
+      {/* 물탱크 */}
+      <rect x={24} y={74} width={2} height={18} fill={out} />
+      <rect x={46} y={74} width={2} height={18} fill={out} />
+      <PxBox x={20} y={56} w={32} h={18} fill={s.tank} out={out} />
+      <rect x={20} y={62} width={32} height={1} fill={out} opacity={0.4} />
+      {/* 천막 */}
+      <PxTent x={60} w={40} h={24} fill={s.tent} dark={s.tentD} out={out} />
+      <PxTent x={102} w={34} h={20} fill={s.tent2} dark={s.tentD} out={out} />
+      <PxTent x={186} w={40} h={24} fill={s.tent} dark={s.tentD} out={out} />
+      <PxTent x={230} w={34} h={20} fill={s.tent2} dark={s.tentD} out={out} />
+      {/* 빨랫줄 */}
+      <rect x={268} y={60} width={1} height={32} fill={out} />
+      <rect x={312} y={60} width={1} height={32} fill={out} />
+      <rect x={268} y={61} width={45} height={1} fill={out} />
+      {[[272, s.cloth1], [284, s.cloth2], [296, s.cloth3]].map(([x, col]) => <PxBox key={x} x={x} y={62} w={8} h={9} fill={col} out={out} />)}
+      {/* 모닥불 · 연기 · 상자 */}
+      <rect x={150} y={90} width={20} height={2} fill={out} />
+      <PxBox x={155} y={84} w={10} h={6} fill={s.fire} out={out} />
+      <rect x={158} y={82} width={4} height={4} fill={s.fireY} />
+      <PxBox x={157} y={72} w={4} h={3} fill={s.smoke} out={out} />
+      <PxBox x={160} y={64} w={5} h={3} fill={s.smoke} out={out} />
+      <PxBox x={138} y={82} w={10} h={10} fill={WOOD} out={out} />
+      <PxStand x={172} shirt={s.cloth2} s={s} out={out} />
+    </g>
+  );
+}
+
 // 일터 그림: 직업 이름으로 먼저 고르고 (12/30), 모르는 직업이면 예전처럼 나라 산업 비중(industry)으로
 function WorkScene({ industry, jobName, urban, c, roof, deco, dark }) {
   switch (workSceneOf(jobName)) {
@@ -1354,13 +1671,17 @@ function WorkScene({ industry, jobName, urban, c, roof, deco, dark }) {
 }
 
 // 장소별 장면
-function Scene({ place, c, t, urban, house, vehicle, industry, jobName, dark }) {
+function Scene({ place, c, t, urban, house, vehicle, industry, jobName, jobless, severe, dark }) {
   const roof = t.roof;
   const deco = t.deco;
   switch (place) {
     case 'home':
       if (house.kind === 'prison') return <PrisonScene dark={dark} />;
       if (house.kind === 'barracks') return <BarracksScene dark={dark} />;
+      if (house.kind === 'navy') return <NavyScene c={c} dark={dark} />;
+      if (house.kind === 'airbase') return <AirbaseScene dark={dark} />;
+      if (house.kind === 'care') return <NursingHomeScene c={c} dark={dark} />;
+      if (house.kind === 'refugee') return <RefugeeScene dark={dark} />;
       return (
         <g>
           {urban ? <CityScene tier={house.tier} c={c} dark={dark} /> : <HomeScene tier={house.tier} c={c} roof={roof} deco={deco} dark={dark} />}
@@ -1372,8 +1693,10 @@ function Scene({ place, c, t, urban, house, vehicle, industry, jobName, dark }) 
     case 'school':
       return <SchoolScene c={c} roof={roof} deco={deco} dark={dark} />;
     case 'work':
+      if (jobless) return <JobCenterScene c={c} deco={deco} dark={dark} />;
       return <WorkScene industry={industry} jobName={jobName} urban={urban} c={c} roof={roof} deco={deco} dark={dark} />;
     case 'clinic':
+      if (severe) return <HospitalScene c={c} deco={deco} dark={dark} />;
       return <ClinicScene c={c} roof={roof} deco={deco} dark={dark} />;
     default: // park: 분수 광장 (마을회관을 합침)
       return <PlazaScene c={c} dark={dark} />;
@@ -1436,8 +1759,13 @@ function Land({ kind, c }) {
 
 // 집이 바뀌었을 때 알림 문구 (이전 종류·단계 → 지금 house), 알릴 게 없으면 null
 //   교도소·군 부대를 오갈 때는 알리지 않음 (이동 불가 안내가 따로 있음)
+// 이동할 수 없는 곳 (교도소 · 군 부대 · 해군 · 공군): 가족·반려동물 없이 나 혼자, 우리 집 화면에 고정
+const LOCKED = { prison: '수감 중엔 이동할 수 없어요', barracks: '군 복무 중엔 이동할 수 없어요', navy: '군 복무 중엔 이동할 수 없어요', airbase: '군 복무 중엔 이동할 수 없어요' };
+// 집 대신 머무는 곳 (12/30): 요양원 · 피난촌 - 이동은 되지만 '이사' 알림은 띄우지 않음
+const STAY = { care: true, refugee: true };
+
 function housePop(prevKind, prevTier, h) {
-  const away = (k) => k === 'prison' || k === 'barracks';
+  const away = (k) => !!LOCKED[k] || !!STAY[k];
   if (away(prevKind) || away(h.kind)) return null;
   if (h.kind === 'own' && prevKind !== 'own') return '내 집을 마련했어요';
   if (prevKind === 'parents' && h.kind !== 'parents') return '새 집으로 이사했어요';
@@ -1447,7 +1775,7 @@ function housePop(prevKind, prevTier, h) {
   return null;
 }
 
-function VillageScene({ countryCode, age, gender = 'M', place = 'home', urban = true, caption, myMessage, others: othersProp, costume, family: familyProp, house: houseProp, vehicle = null, industry = null, jobName = null, pet = null, happiness = null, onMove }) {
+function VillageScene({ countryCode, age, gender = 'M', place = 'home', urban = true, caption, myMessage, others: othersProp, costume, family: familyProp, house: houseProp, vehicle = null, industry = null, jobName = null, jobless = false, severe = false, pet = null, happiness = null, onMove }) {
   const house = houseProp || { tier: 3, kind: 'parents' };
   const family = Array.isArray(familyProp) ? familyProp : [];
   const others = Array.isArray(othersProp) ? othersProp : [];
@@ -1456,7 +1784,7 @@ function VillageScene({ countryCode, age, gender = 'M', place = 'home', urban = 
   const t = THEMES[info[1]];
   const mode = useTheme(); // light = 노을 마을, dark = 밤 마을
   const mood = moodOf(happiness); // 하늘 날씨: low 흐림·비 / mid 보통 / high 맑음
-  const away = house.kind === 'prison' || house.kind === 'barracks'; // 교도소·군 부대: 가족·반려동물 없이 나 혼자
+  const away = !!LOCKED[house.kind]; // 교도소·군 부대·해군·공군: 가족·반려동물 없이 나 혼자
   const c = t[mode];
 
   const start = idxOf(place);
@@ -1599,7 +1927,10 @@ function VillageScene({ countryCode, age, gender = 'M', place = 'home', urban = 
     if (onMove) onMove({ place: PLACES[scene].id, x, dir, walking });
   }, [onMove, scene, x, dir, walking]);
 
-  const here = PLACES[scene];
+  const base = PLACES[scene];
+  // 12/30: 일 찾는 중이면 일터 → 고용센터, 많이 아프면 보건소 → 큰 병원 (이름표도 바꿈)
+  const here = base.id === 'work' && jobless ? { ...base, name: '고용센터', desc: '일자리를 찾는 곳' }
+    : base.id === 'clinic' && severe ? { ...base, name: '큰 병원', desc: '큰 병을 치료하는 곳' } : base;
   const prev = PLACES[scene - 1];
   const next = PLACES[scene + 1];
   const atDoor = Math.abs(x - DOOR_X) < 14;
@@ -1627,14 +1958,14 @@ function VillageScene({ countryCode, age, gender = 'M', place = 'home', urban = 
           <rect x="0" y="92" width="320" height="38" fill={c.ground} />
           <rect x="0" y="104" width="320" height="12" fill={c.road} />
           <path d="M0 110 H320" stroke="#ffffff" strokeOpacity={mode === 'dark' ? 0.25 : 0.6} strokeDasharray="8 7" strokeWidth="1" />
-          <Scene place={here.id} c={c} t={t} urban={urban} house={house} vehicle={homeVehicle} industry={industry} jobName={jobName} dark={mode === 'dark'} />
+          <Scene place={here.id} c={c} t={t} urban={urban} house={house} vehicle={homeVehicle} industry={industry} jobName={jobName} jobless={jobless} severe={severe} dark={mode === 'dark'} />
         </svg>
 
         {/* 우리 집 가족 (우리 집 화면에만) */}
         {here.id === 'home' && !away && family.map((m, i) => <FamilyPerson key={m.id} m={m} i={i} />)}
 
         {/* 반려동물 (우리 집 화면에만, 강아지·고양이) */}
-        {here.id === 'home' && !away && pet && <PetWalker pet={pet} />}
+        {here.id === 'home' && !away && house.kind !== 'care' && pet && <PetWalker pet={pet} />}
 
         {/* 집 앞에 세워 둔 코스튬 탈것 (우리 집 화면에만, 사람 뒤) - 그림은 Figure 의 탈것을 크게 */}
         {parked && ride && (
@@ -1657,7 +1988,7 @@ function VillageScene({ countryCode, age, gender = 'M', place = 'home', urban = 
       {/* 나 */}
       <div className={'v-person me ' + ageGroup(age) + ' ' + dir + (walking ? ' walking' : '')} style={{ left: x + '%', top: GROUND_Y + '%' }}>
         {myMessage && <div className="v-bubble mine">{myMessage}</div>}
-        <Figure look={myLook({ gender, age, costume, kind: house.kind, parked })} />
+        <Figure look={myLook({ gender, age, costume, kind: house.kind, parked, work: here.id === 'clinic' ? medWear(jobName) : null })} />
         <div className="v-name mine">나{age != null && ', ' + age + '세'}</div>
       </div>
 
@@ -1672,7 +2003,7 @@ function VillageScene({ countryCode, age, gender = 'M', place = 'home', urban = 
       </div>
       {away && (
         <div className="v-lock">
-          {house.kind === 'barracks' ? '군 복무 중엔 이동할 수 없어요' : '수감 중엔 이동할 수 없어요'}
+          {LOCKED[house.kind]}
         </div>
       )}
       {houseSeen.pop && (
