@@ -21,6 +21,7 @@ function VillageTest() {
   const [hat, setHat] = useState('');
   const [ride, setRide] = useState('');
   const [industry, setIndustry] = useState('');
+  const [jobName, setJobName] = useState(''); // 직업 이름 → 직업별 일터 그림 (12/30)
   const [urban, setUrban] = useState(true);
   const [pet, setPet] = useState('');
   const [happy, setHappy] = useState(50);
@@ -101,6 +102,11 @@ function VillageTest() {
           <option value="INDUSTRY">공업</option>
           <option value="SERVICE">서비스</option>
         </select>
+        직업
+        <select className="input" value={jobName} onChange={(e) => setJobName(e.target.value)}>
+          <option value="">없음 (산업으로)</option>
+          {['어부', '농장 일꾼', '봉제 공장 노동자', '시장 상인', '가게 사장', '식당 요리사·종업원', '미용사', '배달 기사', '날품팔이', '용접공·배관공', '크리에이터·예술가', '회사원'].map((n) => <option key={n} value={n}>{n}</option>)}
+        </select>
         행복
         <select className="input" value={happy} onChange={(e) => setHappy(Number(e.target.value))}>
           <option value={20}>낮음 20 (흐림·비)</option>
@@ -114,6 +120,10 @@ function VillageTest() {
           <option value="c-calico">고양이 (삼색)</option>
           <option value="c-mackerel">고양이 (고등어)</option>
           <option value="c-cheese">고양이 (치즈)</option>
+          <option value="h">햄스터</option>
+          <option value="r">토끼</option>
+          <option value="b">앵무새 (하늘을 날아요)</option>
+          <option value="f">물고기 (어항)</option>
         </select>
         <label className="row">
           <input type="checkbox" checked={urban} onChange={(e) => setUrban(e.target.checked)} /> 도시
@@ -132,7 +142,7 @@ function VillageTest() {
             caption={code + ` · 테스트 (${age}세)`}
             myMessage={sent} others={others} house={{ tier, kind }} vehicle={vehicle || null}
             costume={{ hair: hair || null, top: top || null, hat: hat || null, ride: ride || null }}
-            industry={industry || null} urban={urban}
+            industry={industry || null} jobName={jobName || null} urban={urban}
             pet={pet ? { kind: pet[0], name: pet === 'd' ? '복찬' : '콩', coat: pet.split('-')[1] } : null}
             happiness={happy}
             family={[

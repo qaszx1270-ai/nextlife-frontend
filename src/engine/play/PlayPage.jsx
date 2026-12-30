@@ -951,7 +951,7 @@ function PlayPage() {
             <ChatVillage countryCode={life.currentCountry} age={life.currentAge} gender={life.gender}
               place={placeOf(life)} urban={life.isUrban === 'Y'} family={homeFamily(life)}
               house={houseOf(life)} vehicle={vehicleOf(life)} costume={mergedWear}
-              industry={life.jobIndustry} pet={petOf(life)} happiness={life.happiness} />
+              industry={life.jobIndustry} jobName={life.jobStatus === 'EMPLOYED' ? life.jobName : null} pet={petOf(life)} happiness={life.happiness} />
             {/* 마을(같은 나라 접속) 바로 아래: 비회원 안내 한 줄 */}
             {guestToken && (
               <p className="dk-world-guest" role="note">

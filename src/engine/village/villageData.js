@@ -85,6 +85,26 @@ export function workPlaceOf(life) {
 }
 
 // 행복에 따른 하늘: 35 미만 흐림·비 / 70 넘으면 맑음 / 그 사이·모름은 보통
+// 일터 그림 고르기 (12/30): 직업 이름 → 일터 그림 종류 (위에서부터 먼저 맞는 것)
+//   못 찾으면 null → Village 가 예전처럼 나라 산업 비중(industry)으로 그림을 고름
+const JOB_SCENE = [
+  [/어부|어업|선원|양식/, 'harbor'],                         // 항구·어선
+  [/농|목축|목장|과수|소작/, 'farm'],                         // 농장 (농장 일꾼·소작농·농사일·목축업·농장 경영)
+  [/공장|봉제|조립|생산|제조/, 'factory'],                    // 공장 (봉제 공장 노동자 …)
+  [/상인|행상|노점/, 'market'],                              // 시장 골목
+  [/가게|상점|자영업/, 'shop'],                              // 가게 (가게 사장·상점 주인)
+  [/요리|종업원|식당|미용|이발/, 'food'],                     // 식당·미용실 상가
+  [/배달|운전|택배|물류|청소|미화/, 'garage'],                // 차고·물류센터
+  [/날품|일용|건설|공사|용접|배관|목수/, 'construction'],      // 공사장
+  [/크리에이터|예술|작가|디자이너|화가|음악/, 'studio'],        // 작업실
+  [/회사원|사무|공무원|프로그래머|개발|상담원|은행|회계|연구/, 'office'], // 사무실 빌딩
+];
+export function workSceneOf(jobName) {
+  if (!jobName) return null;
+  const hit = JOB_SCENE.find(([re]) => re.test(jobName));
+  return hit ? hit[1] : null;
+}
+
 export function moodOf(happiness) {
   if (happiness == null) return 'mid';
   if (happiness < 35) return 'low';
@@ -154,7 +174,7 @@ function inBarracks(life) {
 // 반려동물: owns 의 'PET-종류-이름-들인나이-수명' (엔진 C06) → { kind: 'd' 강아지 | 'c' 고양이, name }
 //   작은 동물 토큰(PET-h 등)이 앞에 있어도 강아지·고양이 토큰을 우선 찾음 (하이픈 이름 포함 방어)
 export function petOf(life) {
-  const tok = ownsOf(life).find((s) => /^PET-[dc]-/.test(s));
+  const tok = ownsOf(life).find((s) => /^PET-[dchrbf]-/.test(s)); // d 강아지 · c 고양이 · h 햄스터 · r 토끼 · b 앵무새 · f 물고기 (12/30: 전부 집에 나타남)
   if (!tok) return null;
   const parts = tok.split('-');
   const kind = parts[1];

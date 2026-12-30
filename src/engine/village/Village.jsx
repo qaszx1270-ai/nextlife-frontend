@@ -14,9 +14,10 @@
 //    house={{ tier: 4, kind: 'own' }}  ← 우리 집 단계·종류 (villageData.houseOf, 없으면 3단계 부모님 집), 그림 계열은 urban (도시 CityScene · 시골 HomeScene)
 //    vehicle="CAR"                     ← 집 앞 탈것 CAR / MOTO / BIKE (villageData.vehicleOf, 없으면 null)
 //    industry="SERVICE"                ← 직업 산업 AGRI / INDUSTRY / SERVICE (일터 그림, 없으면 도시·시골로만)
+//    jobName="어부"                    ← 직업 이름 (일터 그림을 직업에 맞게: 항구·시장·공사장 …, 모르면 industry)
 // 가족: '우리 집' 화면에만 있고, 집 앞을 천천히 왔다 갔다 해요 (조작은 나만). 자녀가 생기면 늘어나요
 import { useEffect, useRef, useState } from 'react';
-import { COUNTRIES, THEMES, PLACES, MIN_X, MAX_X, EDGE, DOOR_X, GROUND_Y, SPEED, SKY_STARS, HOUSE_KINDS, moodOf } from './villageData';
+import { COUNTRIES, THEMES, PLACES, MIN_X, MAX_X, EDGE, DOOR_X, GROUND_Y, SPEED, SKY_STARS, HOUSE_KINDS, moodOf, workSceneOf } from './villageData';
 import { useTheme } from '../../common/theme';
 import Figure, { ParkedRide } from './Figure';
 import Pet from './Pet';
@@ -1090,7 +1091,262 @@ function ShopScene({ c, roof, deco, dark }) {
   );
 }
 
-function WorkScene({ industry, urban, c, roof, deco, dark }) {
+// ───── 직업별 일터 (12/30): 직업 이름으로 일터 그림을 고름 (villageData.workSceneOf) ─────
+//   항구 · 시장 골목 · 식당·미용실 · 차고·물류 · 공사장 · 작업실 (농장·공장·사무실·가게는 위 그림을 다시 씀)
+const JOB_C = {
+  light: { pier: '#a8745a', pierD: '#8a5a3e', post: '#6e4a34', boat: '#4a7bd0', sail: '#ffffff', green: '#7bb35a', yellow: '#f2c230', cream: '#f5f0e6', steam: '#ffe7a8', skin: '#f2c9a0', hair: '#38324a', garage: '#e6ddd6', roofG: '#7a8088', bag: '#e8e0dc', frame: '#d8cfc6', hole: '#6e6670', canvas: '#ffffff', studio: '#7a6aa8', palette: '#e8c9a0', net: '#c9b48a', netD: '#a8926a', white: '#ffffff' },
+  dark: { pier: '#7a5a4a', pierD: '#5e4438', post: '#4a3a32', boat: '#3f65a6', sail: '#c8ccd8', green: '#509250', yellow: '#b79a40', cream: '#9a96a6', steam: '#ffe7a8', skin: '#c8a48a', hair: '#2a2636', garage: '#5a5f72', roofG: '#4a4f5f', bag: '#8a8c9a', frame: '#5c5f70', hole: '#2a2c38', canvas: '#c8ccd8', studio: '#5a4f80', palette: '#a8927a', net: '#8a7f6a', netD: '#6e6656', white: '#c8ccd8' },
+};
+
+// 바퀴 (픽셀 6×6, 가운데 x)
+function PxWheel({ cx, out }) {
+  return <><rect x={cx - 2} y={86} width={4} height={6} fill={out} /><rect x={cx - 3} y={87} width={6} height={4} fill={out} /></>;
+}
+
+// 고깔 (아래 x, 높이 10칸)
+function PxCone({ x, fill, out }) {
+  return (
+    <g>
+      {[0, 1, 2, 3, 4].map((i) => <rect key={'o' + i} x={x + 2 - i * 0.5 - 1} y={82 + i * 2} width={3 + i + 2} height={2} fill={out} />)}
+      {[0, 1, 2, 3, 4].map((i) => <rect key={i} x={x + 2 - i * 0.5} y={82 + i * 2} width={3 + i} height={2} fill={i === 2 ? '#ffffff' : fill} />)}
+    </g>
+  );
+}
+
+// ① 항구 (어부): 바다 + 나무 부두 + 고깃배 + 창고 + 생선 상자·부표·그물
+const PIER_POSTS = Array.from({ length: 8 }, (_, i) => 14 + i * 40);
+const PIER_LINES = Array.from({ length: 26 }, (_, i) => 10 + i * 12);
+const WAVES = Array.from({ length: 9 }, (_, i) => [20 + i * 37, 70 + (i % 4) * 4]);
+
+function HarborScene({ c, dark }) {
+  const out = dark ? PX_OUT.dark : PX_OUT.light;
+  const k = WORK_C[dark ? 'dark' : 'light'];
+  const j = JOB_C[dark ? 'dark' : 'light'];
+  return (
+    <g shapeRendering="crispEdges">
+      {/* 바다 (뒷산 아래를 덮음) */}
+      <rect x={0} y={66} width={320} height={20} fill={c.water} />
+      {WAVES.map(([x, y]) => <rect key={x} x={x} y={y} width={14} height={1} fill="#ffffff" opacity={dark ? 0.3 : 0.7} />)}
+      {/* 창고 */}
+      <PxBox x={40} y={52} w={62} h={34} fill={c.wall} out={out} />
+      <PxGable x={36} y={51} w={70} fill={c.roofC} out={out} />
+      <PxShutter x={56} y={62} w={30} h={24} n={5} k={k} out={out} />
+      {/* 고깃배 */}
+      <PxBox x={196} y={74} w={64} h={10} fill={j.boat} out={out} />
+      <rect x={196} y={78} width={64} height={2} fill={j.white} />
+      <PxBox x={204} y={64} w={22} h={10} fill={c.wall} out={out} />
+      <PxWin x={208} y={67} w={5} h={4} out={out} dark={dark} lit />
+      <PxWin x={216} y={67} w={5} h={4} out={out} dark={dark} />
+      <rect x={238} y={40} width={2} height={34} fill={out} />
+      <PxBox x={240} y={44} w={16} h={20} fill={j.sail} out={out} />
+      <rect x={238} y={40} width={8} height={1} fill={k.red} />
+      {/* 나무 부두 */}
+      <PxBox x={0} y={86} w={320} h={6} fill={j.pier} out={out} />
+      {PIER_LINES.map((x) => <rect key={'l' + x} x={x} y={86} width={1} height={6} fill={j.pierD} />)}
+      {PIER_POSTS.map((x) => <rect key={'p' + x} x={x} y={92} width={3} height={10} fill={j.post} />)}
+      {/* 생선 상자 · 부표 · 그물 */}
+      <PxBox x={112} y={78} w={10} h={8} fill={k.basket} out={out} />
+      <PxBox x={124} y={78} w={10} h={8} fill={k.basket} out={out} />
+      <PxBox x={117} y={70} w={10} h={8} fill={k.basket} out={out} />
+      <PxBox x={142} y={80} w={6} h={6} fill={k.red} out={out} />
+      <rect x={142} y={82} width={6} height={2} fill={j.white} />
+      <PxBox x={280} y={79} w={18} h={7} fill={j.net} out={out} />
+      {[0, 1, 2, 3, 4, 5].map((i) => <rect key={'n' + i} x={281 + i * 3} y={79} width={1} height={7} fill={j.netD} />)}
+      {/* 갈매기 */}
+      {[[150, 20], [162, 26], [110, 30]].map(([x, y]) => (
+        <g key={x}><rect x={x} y={y} width={2} height={1} fill={out} /><rect x={x + 2} y={y - 1} width={2} height={1} fill={out} /><rect x={x + 4} y={y} width={2} height={1} fill={out} /></g>
+      ))}
+    </g>
+  );
+}
+
+// ② 시장 골목 (상인·행상·노점): 줄무늬 차양 좌판 4개 + 등불 줄 + 리어카 (가운데 x 160 은 비움)
+const STALLS = [[44, 'red'], [102, 'green'], [170, 'orange'], [228, 'blue']];
+const LANTERNS = Array.from({ length: 9 }, (_, i) => 40 + i * 31);
+function lanternY(x) {
+  return Math.round(30 + 16 * Math.sin((Math.PI * (x - 30)) / 270));
+}
+
+function MarketScene({ c, deco, dark }) {
+  const out = dark ? PX_OUT.dark : PX_OUT.light;
+  const k = WORK_C[dark ? 'dark' : 'light'];
+  const j = JOB_C[dark ? 'dark' : 'light'];
+  const goods = [k.orange, j.green, k.red, j.yellow];
+  const awn = { red: k.red, green: j.green, orange: k.orange, blue: k.blue };
+  return (
+    <g shapeRendering="crispEdges">
+      <PxDeco kind={deco} x={20} c={c} out={out} />
+      {/* 등불 줄 */}
+      {Array.from({ length: 270 }, (_, i) => 30 + i).map((x) => <rect key={'w' + x} x={x} y={lanternY(x)} width={1} height={1} fill={out} />)}
+      {LANTERNS.map((x, i) => <PxBox key={'L' + x} x={x} y={lanternY(x) + 1} w={5} h={6} fill={i % 2 ? k.red : j.yellow} out={out} />)}
+      {/* 좌판 */}
+      {STALLS.map(([x, col], i) => (
+        <g key={x}>
+          <rect x={x + 2} y={62} width={2} height={30} fill={out} />
+          <rect x={x + 42} y={62} width={2} height={30} fill={out} />
+          {[0, 1, 2, 3, 4].map((s) => <PxBox key={s} x={x + s * 9} y={58} w={8} h={6} fill={s % 2 ? j.white : awn[col]} out={out} />)}
+          <PxBox x={x + 2} y={80} w={42} h={8} fill={k.basket} out={out} />
+          {[0, 1, 2, 3, 4, 5].map((g) => <rect key={'g' + g} x={x + 5 + g * 6} y={77} width={4} height={3} fill={goods[(i + g) % 4]} />)}
+        </g>
+      ))}
+      {/* 리어카 */}
+      <PxBox x={278} y={80} w={26} h={6} fill={WOOD} out={out} />
+      <rect x={270} y={82} width={8} height={1} fill={out} />
+      <PxWheel cx={291} out={out} />
+    </g>
+  );
+}
+
+// ③ 식당·미용실 상가 (요리사·종업원·미용사): 왼쪽 식당(포렴·김 나는 그릇) + 가운데 문 + 오른쪽 미용실(삼색 기둥)
+function FoodBeautyScene({ c, deco, dark }) {
+  const out = dark ? PX_OUT.dark : PX_OUT.light;
+  const k = WORK_C[dark ? 'dark' : 'light'];
+  const j = JOB_C[dark ? 'dark' : 'light'];
+  return (
+    <g shapeRendering="crispEdges">
+      <PxDeco kind={deco} x={22} c={c} out={out} />
+      <PxBox x={50} y={46} w={220} h={46} fill={c.wall} out={out} />
+      <PxBox x={46} y={42} w={228} h={4} fill={c.roofC} out={out} />
+      {/* 식당 */}
+      <PxBox x={58} y={52} w={76} h={10} fill={k.red} out={out} />
+      {[0, 1, 2, 3, 4].map((i) => <rect key={'a' + i} x={64 + i * 14} y={56} width={9} height={2} fill={j.white} />)}
+      {[0, 1, 2, 3, 4, 5, 6].map((i) => <PxBox key={'n' + i} x={60 + i * 10} y={64} w={8} h={8} fill={j.cream} out={out} />)}
+      <PxBox x={62} y={76} w={30} h={12} fill={dark ? GLASS.lit : j.steam} out={out} />
+      <PxBox x={70} y={80} w={8} h={4} fill={j.white} out={out} />
+      <rect x={72} y={77} width={1} height={2} fill={j.white} opacity={0.7} />
+      <rect x={75} y={76} width={1} height={3} fill={j.white} opacity={0.7} />
+      <PxWin x={102} y={76} w={26} h={12} out={out} dark={dark} lit />
+      {/* 가운데 문 */}
+      <PxDoor x={153} y={70} out={out} />
+      {/* 미용실 */}
+      <PxBox x={174} y={64} w={6} h={24} fill={j.white} out={out} />
+      {[0, 1, 2, 3, 4, 5].map((i) => <rect key={'p' + i} x={174} y={64 + i * 4} width={6} height={2} fill={i % 2 ? k.red : k.blue} />)}
+      <PxBox x={186} y={52} w={76} h={10} fill={k.blue} out={out} />
+      {[0, 1, 2, 3, 4].map((i) => <rect key={'b' + i} x={192 + i * 14} y={56} width={9} height={2} fill={j.white} />)}
+      <PxWin x={200} y={66} w={48} h={22} out={out} dark={dark} lit />
+      <PxBox x={214} y={74} w={8} h={10} fill={j.skin} out={out} />
+      <rect x={214} y={72} width={8} height={3} fill={j.hair} />
+      <PxBox x={282} y={82} w={12} h={10} fill={j.green} out={out} />
+      <rect x={285} y={74} width={6} height={8} fill={j.green} />
+    </g>
+  );
+}
+
+// ④ 차고·물류센터 (배달·운전기사·환경미화원): 셔터 차고 3칸 + 택배 트럭 + 배달 오토바이 + 상자·고깔
+function GarageScene({ dark }) {
+  const out = dark ? PX_OUT.dark : PX_OUT.light;
+  const k = WORK_C[dark ? 'dark' : 'light'];
+  const j = JOB_C[dark ? 'dark' : 'light'];
+  return (
+    <g shapeRendering="crispEdges">
+      <PxBox x={16} y={80} w={10} h={10} fill={k.basket} out={out} />
+      <PxBox x={20} y={70} w={10} h={10} fill={k.basket} out={out} />
+      <PxBox x={40} y={44} w={150} h={48} fill={j.garage} out={out} />
+      <PxBox x={38} y={40} w={154} h={4} fill={j.roofG} out={out} />
+      <PxBox x={64} y={48} w={100} h={7} fill={k.orange} out={out} />
+      {[0, 1, 2, 3, 4, 5].map((i) => <rect key={'s' + i} x={70 + i * 16} y={50} width={10} height={2} fill={j.white} />)}
+      {[50, 96, 142].map((x) => <PxShutter key={x} x={x} y={58} w={38} h={34} n={8} k={k} out={out} />)}
+      <PxCone x={195} fill={k.orange} out={out} />
+      {/* 트럭 */}
+      <PxBox x={208} y={64} w={48} h={22} fill={j.white} out={out} />
+      <rect x={210} y={72} width={44} height={3} fill={k.orange} />
+      <PxBox x={256} y={70} w={18} h={16} fill={k.orange} out={out} />
+      <PxWin x={262} y={73} w={9} h={6} out={out} dark={dark} />
+      <PxWheel cx={220} out={out} />
+      <PxWheel cx={264} out={out} />
+      {/* 배달 오토바이 */}
+      <PxBox x={282} y={80} w={14} h={5} fill={k.red} out={out} />
+      <PxBox x={290} y={73} w={8} h={6} fill={k.basket} out={out} />
+      <PxWheel cx={284} out={out} />
+      <PxWheel cx={297} out={out} />
+    </g>
+  );
+}
+
+// ⑤ 공사장 (날품팔이·용접공·배관공): 비계 친 짓다 만 건물 + 타워 크레인 + 시멘트 포대 + 고깔 + 안전 펜스
+const SCAF_X = Array.from({ length: 9 }, (_, i) => 64 + i * 12);
+const SCAF_Y = [28, 42, 56, 70, 84];
+const HOLES = [34, 48, 62, 76].flatMap((y) => [76, 96, 116, 136].map((x) => [x, y]));
+
+function ConstructionScene({ dark }) {
+  const out = dark ? PX_OUT.dark : PX_OUT.light;
+  const k = WORK_C[dark ? 'dark' : 'light'];
+  const j = JOB_C[dark ? 'dark' : 'light'];
+  return (
+    <g shapeRendering="crispEdges">
+      {[20, 32, 44].map((x) => <PxCone key={x} x={x} fill={k.orange} out={out} />)}
+      <PxBox x={70} y={30} w={84} h={62} fill={j.frame} out={out} />
+      {HOLES.map(([x, y]) => <PxBox key={x + '-' + y} x={x} y={y} w={12} h={8} fill={j.hole} out={out} />)}
+      {SCAF_X.map((x) => <rect key={'v' + x} x={x} y={26} width={2} height={66} fill={j.yellow} />)}
+      {SCAF_Y.map((y) => <rect key={'h' + y} x={64} y={y} width={100} height={2} fill={j.yellow} />)}
+      {/* 크레인 */}
+      <rect x={214} y={10} width={4} height={82} fill={k.orange} />
+      {Array.from({ length: 10 }, (_, i) => <rect key={'c' + i} x={214} y={12 + i * 8} width={4} height={1} fill={out} />)}
+      <rect x={176} y={10} width={94} height={3} fill={k.orange} />
+      <PxBox x={256} y={13} w={12} h={7} fill={k.steelD} out={out} />
+      <rect x={188} y={13} width={1} height={26} fill={out} />
+      <PxBox x={184} y={39} w={10} h={6} fill={k.steel} out={out} />
+      {/* 시멘트 포대 · 펜스 */}
+      <PxBox x={236} y={82} w={12} h={10} fill={j.bag} out={out} />
+      <PxBox x={250} y={82} w={12} h={10} fill={j.bag} out={out} />
+      <PxBox x={243} y={73} w={12} h={8} fill={j.bag} out={out} />
+      {[0, 1, 2].map((i) => <PxBox key={'f' + i} x={276 + i * 12} y={80} w={10} h={12} fill={i % 2 ? out : j.yellow} out={out} />)}
+    </g>
+  );
+}
+
+// ⑥ 작업실 (크리에이터·예술가): 보라 지붕 공방 + 큰 창 안 이젤·캔버스 + 팔레트 간판 + 화분
+function StudioScene({ c, deco, dark }) {
+  const out = dark ? PX_OUT.dark : PX_OUT.light;
+  const k = WORK_C[dark ? 'dark' : 'light'];
+  const j = JOB_C[dark ? 'dark' : 'light'];
+  return (
+    <g shapeRendering="crispEdges">
+      <PxDeco kind={deco} x={36} c={c} out={out} />
+      <PxDeco kind={deco} x={282} c={c} out={out} />
+      <PxBox x={96} y={48} w={128} h={44} fill={c.wall} out={out} />
+      <PxGable x={92} y={47} w={136} fill={j.studio} out={out} />
+      {/* 큰 창 + 이젤 */}
+      <PxWin x={104} y={58} w={44} h={26} out={out} dark={dark} lit />
+      <rect x={126} y={58} width={1} height={26} fill={out} />
+      <rect x={118} y={70} width={1} height={14} fill={out} />
+      <rect x={134} y={70} width={1} height={14} fill={out} />
+      <PxBox x={116} y={62} w={20} h={12} fill={j.canvas} out={out} />
+      <rect x={119} y={65} width={6} height={4} fill={k.blue} />
+      <rect x={126} y={64} width={7} height={3} fill={k.orange} />
+      <rect x={122} y={69} width={10} height={2} fill={j.green} />
+      <PxDoor x={153} y={68} out={out} />
+      <PxWin x={176} y={58} w={40} h={14} out={out} dark={dark} />
+      <PxBox x={180} y={76} w={32} h={8} fill={WOOD} out={out} />
+      {/* 팔레트 간판 */}
+      <PxBox x={190} y={36} w={20} h={8} fill={j.palette} out={out} />
+      <rect x={193} y={38} width={2} height={2} fill={k.red} />
+      <rect x={198} y={37} width={2} height={2} fill={k.blue} />
+      <rect x={203} y={39} width={2} height={2} fill={j.yellow} />
+      {/* 화분 */}
+      <PxBox x={232} y={82} w={10} h={10} fill={k.orange} out={out} />
+      <rect x={235} y={74} width={4} height={8} fill={j.green} />
+      <PxBox x={80} y={82} w={10} h={10} fill={k.blue} out={out} />
+      <rect x={83} y={74} width={4} height={8} fill={j.green} />
+    </g>
+  );
+}
+
+// 일터 그림: 직업 이름으로 먼저 고르고 (12/30), 모르는 직업이면 예전처럼 나라 산업 비중(industry)으로
+function WorkScene({ industry, jobName, urban, c, roof, deco, dark }) {
+  switch (workSceneOf(jobName)) {
+    case 'harbor': return <HarborScene c={c} dark={dark} />;
+    case 'farm': return <FarmScene roof={roof} dark={dark} />;
+    case 'market': return <MarketScene c={c} deco={deco} dark={dark} />;
+    case 'shop': return <ShopScene c={c} roof={roof} deco={deco} dark={dark} />;
+    case 'food': return <FoodBeautyScene c={c} deco={deco} dark={dark} />;
+    case 'factory': return <FactoryScene c={c} deco={deco} dark={dark} />;
+    case 'garage': return <GarageScene dark={dark} />;
+    case 'construction': return <ConstructionScene dark={dark} />;
+    case 'studio': return <StudioScene c={c} deco={deco} dark={dark} />;
+    case 'office': return <OfficeScene c={c} deco={deco} dark={dark} />;
+    default: break;
+  }
   if (industry === 'AGRI') return <FarmScene roof={roof} dark={dark} />;
   if (industry === 'INDUSTRY') return <FactoryScene c={c} deco={deco} dark={dark} />;
   if (industry === 'SERVICE') return urban ? <OfficeScene c={c} deco={deco} dark={dark} /> : <ShopScene c={c} roof={roof} deco={deco} dark={dark} />;
@@ -1098,7 +1354,7 @@ function WorkScene({ industry, urban, c, roof, deco, dark }) {
 }
 
 // 장소별 장면
-function Scene({ place, c, t, urban, house, vehicle, industry, dark }) {
+function Scene({ place, c, t, urban, house, vehicle, industry, jobName, dark }) {
   const roof = t.roof;
   const deco = t.deco;
   switch (place) {
@@ -1116,7 +1372,7 @@ function Scene({ place, c, t, urban, house, vehicle, industry, dark }) {
     case 'school':
       return <SchoolScene c={c} roof={roof} deco={deco} dark={dark} />;
     case 'work':
-      return <WorkScene industry={industry} urban={urban} c={c} roof={roof} deco={deco} dark={dark} />;
+      return <WorkScene industry={industry} jobName={jobName} urban={urban} c={c} roof={roof} deco={deco} dark={dark} />;
     case 'clinic':
       return <ClinicScene c={c} roof={roof} deco={deco} dark={dark} />;
     default: // park: 분수 광장 (마을회관을 합침)
@@ -1143,9 +1399,24 @@ function FamilyPerson({ m, i }) {
 // 반려동물 (우리 집 화면에만): 마당을 천천히 오가고, 가는 방향을 바라봄 (CSS v-wander · v-pet-face)
 const PET_X = 40;
 const PARK_X = 82; // 집 앞에 세워 둔 코스튬 탈것 자리 (%)
+// 12/30: 종류마다 움직임이 다름 - 앵무새(b)는 하늘을 날아다니고, 햄스터(h)는 작게 빨리,
+//   토끼(r)는 깡충깡충, 물고기(f)는 어항째 제자리 (안에서 물고기만 헤엄침)
+const PET_MOVE = { b: 'bird', h: 'small', r: 'hop', f: 'still' };
+const BIRD_Y = 30; // 앵무새가 나는 높이 (화면 위에서 %)
 function PetWalker({ pet }) {
+  const move = PET_MOVE[pet.kind] || '';
+  if (move === 'bird') {
+    return (
+      <div className="v-person pet bird" style={{ left: PET_X + '%', top: BIRD_Y + '%' }}>
+        <div className="v-pet-fly">
+          <Pet kind={pet.kind} name={pet.name} />
+          <div className="v-name">{pet.name}</div>
+        </div>
+      </div>
+    );
+  }
   return (
-    <div className="v-person pet" style={{ left: PET_X + '%', top: GROUND_Y + '%' }}>
+    <div className={'v-person pet ' + move} style={{ left: PET_X + '%', top: GROUND_Y + '%' }}>
       <div className="v-pet-walk">
         <Pet kind={pet.kind} name={pet.name} coat={pet.coat} />
         <div className="v-name">{pet.name}</div>
@@ -1176,7 +1447,7 @@ function housePop(prevKind, prevTier, h) {
   return null;
 }
 
-function VillageScene({ countryCode, age, gender = 'M', place = 'home', urban = true, caption, myMessage, others: othersProp, costume, family: familyProp, house: houseProp, vehicle = null, industry = null, pet = null, happiness = null, onMove }) {
+function VillageScene({ countryCode, age, gender = 'M', place = 'home', urban = true, caption, myMessage, others: othersProp, costume, family: familyProp, house: houseProp, vehicle = null, industry = null, jobName = null, pet = null, happiness = null, onMove }) {
   const house = houseProp || { tier: 3, kind: 'parents' };
   const family = Array.isArray(familyProp) ? familyProp : [];
   const others = Array.isArray(othersProp) ? othersProp : [];
@@ -1356,7 +1627,7 @@ function VillageScene({ countryCode, age, gender = 'M', place = 'home', urban = 
           <rect x="0" y="92" width="320" height="38" fill={c.ground} />
           <rect x="0" y="104" width="320" height="12" fill={c.road} />
           <path d="M0 110 H320" stroke="#ffffff" strokeOpacity={mode === 'dark' ? 0.25 : 0.6} strokeDasharray="8 7" strokeWidth="1" />
-          <Scene place={here.id} c={c} t={t} urban={urban} house={house} vehicle={homeVehicle} industry={industry} dark={mode === 'dark'} />
+          <Scene place={here.id} c={c} t={t} urban={urban} house={house} vehicle={homeVehicle} industry={industry} jobName={jobName} dark={mode === 'dark'} />
         </svg>
 
         {/* 우리 집 가족 (우리 집 화면에만) */}
