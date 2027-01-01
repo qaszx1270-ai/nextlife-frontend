@@ -196,7 +196,32 @@
 .v-person.pet .v-pet-fig { display: block; animation: v-pet-face 12s steps(1) infinite, v-bob 0.5s steps(2) infinite; }
 @keyframes v-pet-face { 0% { scale: 1 1; } 52% { scale: -1 1; } 90% { scale: 1 1; } }
 .v-person.pet .v-name { font-size: 10px; opacity: 0.85; transform: translateY(2px); } /* 사람 이름표와 같은 높이(발밑)로: 공통 -39px 대신 */
-@media (prefers-reduced-motion: reduce) { .v-person.pet .v-pet-walk, .v-person.pet .v-pet-fig { animation: none; } }
+/* 12/30 다른 동물: 햄스터 작게 빨리 / 토끼 깡충 / 어항 제자리 / 앵무새 하늘을 날아다님 */
+.v-person.pet.small .v-pet-walk { animation-duration: 8s; }
+.v-person.pet.small .v-pet-fig { animation: v-pet-face 8s steps(1) infinite, v-bob 0.3s steps(2) infinite; }
+.v-person.pet.hop .v-pet-fig { animation: v-pet-face 12s steps(1) infinite, v-hop 0.8s ease-out infinite; }
+@keyframes v-hop { 0%, 60%, 100% { translate: 0 0; } 30% { translate: 0 -5px; } }
+.v-person.pet.still .v-pet-walk, .v-person.pet.still .v-pet-fig { animation: none; }
+.v-pet-fig .v-fish { animation: v-swim 6s ease-in-out infinite; }
+@keyframes v-swim { 0%, 100% { translate: 0 0; } 25% { translate: 2px 1px; } 50% { translate: 5px 0; } 75% { translate: 2px -1px; } }
+.v-person.pet.bird { z-index: 3; }
+.v-person.pet.bird .v-pet-fly {
+  display: flex; flex-direction: column; align-items: center;
+  animation: v-fly 16s ease-in-out infinite;
+}
+.v-person.pet.bird .v-pet-fig { animation: v-fly-face 16s steps(1) infinite; }
+.v-person.pet.bird .v-pet-fig .wb { opacity: 0; animation: v-flap 0.36s steps(1) infinite; }
+.v-person.pet.bird .v-pet-fig .wa { animation: v-flap 0.36s steps(1) -0.18s infinite; }
+@keyframes v-flap { 0% { opacity: 1; } 50% { opacity: 0; } }
+@keyframes v-fly {
+  0% { translate: -60px 0; } 12% { translate: -20px -8px; } 25% { translate: 30px 4px; } 40% { translate: 90px -6px; } 50% { translate: 110px 0; }
+  62% { translate: 60px -10px; } 75% { translate: 0 6px; } 88% { translate: -50px -6px; } 100% { translate: -60px 0; }
+}
+@keyframes v-fly-face { 0% { scale: 1 1; } 50% { scale: -1 1; } 100% { scale: 1 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .v-person.pet .v-pet-walk, .v-person.pet .v-pet-fig, .v-person.pet.bird .v-pet-fly, .v-pet-fig .v-fish, .v-person.pet.bird .v-pet-fig .wa { animation: none; }
+  .v-person.pet.bird .v-pet-fig .wb { animation: none; opacity: 0; }
+}
 
 
 /* 공원 분수: 물방울 두 무리(a·b)가 번갈아 반짝임 */

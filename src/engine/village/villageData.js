@@ -85,6 +85,26 @@ export function workPlaceOf(life) {
 }
 
 // 행복에 따른 하늘: 35 미만 흐림·비 / 70 넘으면 맑음 / 그 사이·모름은 보통
+// 일터 그림 고르기 (12/30): 직업 이름 → 일터 그림 종류 (위에서부터 먼저 맞는 것)
+//   못 찾으면 null → Village 가 예전처럼 나라 산업 비중(industry)으로 그림을 고름
+const JOB_SCENE = [
+  [/어부|어업|선원|양식/, 'harbor'],                         // 항구·어선
+  [/농|목축|목장|과수|소작/, 'farm'],                         // 농장 (농장 일꾼·소작농·농사일·목축업·농장 경영)
+  [/공장|봉제|조립|생산|제조/, 'factory'],                    // 공장 (봉제 공장 노동자 …)
+  [/상인|행상|노점/, 'market'],                              // 시장 골목
+  [/가게|상점|자영업/, 'shop'],                              // 가게 (가게 사장·상점 주인)
+  [/요리|종업원|식당|미용|이발/, 'food'],                     // 식당·미용실 상가
+  [/배달|운전|택배|물류|청소|미화|철도|기관사/, 'garage'],      // 차고·물류센터 (12/30: 철도원·기관사도 차고)
+  [/날품|일용|건설|공사|용접|배관|목수/, 'construction'],      // 공사장
+  [/크리에이터|예술|작가|디자이너|화가|음악/, 'studio'],        // 작업실
+  [/회사원|사무|공무원|프로그래머|개발|상담원|은행|회계|연구|경비|보험|중개/, 'office'], // 사무실 빌딩 (12/30: 경비원·보험설계사·부동산 중개인)
+];
+export function workSceneOf(jobName) {
+  if (!jobName) return null;
+  const hit = JOB_SCENE.find(([re]) => re.test(jobName));
+  return hit ? hit[1] : null;
+}
+
 export function moodOf(happiness) {
   if (happiness == null) return 'mid';
   if (happiness < 35) return 'low';
@@ -92,15 +112,31 @@ export function moodOf(happiness) {
 }
 
 // 인생 상황 → 올해 주로 있는 장소 (PlayPage 에서 place 로 넘김)
+// 12/30 상황 장소
+//   일을 찾는 중 (18~59세, 학생 아님, 실직 상태) → 일터 자리에 고용센터
+export function isJobless(life) {
+  return !!life && life.jobStatus === 'UNEMPLOYED' && life.schoolStatus !== 'ENROLLED' && life.currentAge >= 18 && life.currentAge < 60;
+}
+//   몸이 아주 안 좋을 때 (체력 15 미만) → 보건소 자리에 큰 병원
+//   일할 때 입는 옷·일터 그림에 쓰는 직업 이름: 일하는 중이고 아프지 않을 때만 (아파서 보건소에 간 의사는 평소 옷)
+export function workJobName(life) {
+  return life && life.jobStatus === 'EMPLOYED' && !(life.health != null && life.health < 30) ? life.jobName : null;
+}
+export function isSevere(life) {
+  return !!life && life.health != null && life.health < 15;
+}
+
 export function placeOf(life) {
   if (!life) return 'home';
   if (life.status === 'ENDED') return 'home';
   const kind = houseOf(life).kind;
-  if (kind === 'prison' || kind === 'barracks') return 'home'; // 교도소·군 부대는 '우리 집' 자리에 그려짐
+  if (kind === 'prison' || kind === 'barracks' || kind === 'navy' || kind === 'airbase') return 'home'; // 교도소·군 부대(해군·공군)는 '우리 집' 자리에 그려짐
+  if (kind === 'care' || kind === 'refugee') return 'home'; // 요양원·피난촌도 '우리 집' 자리
   if (life.health != null && life.health < 30) return 'clinic';
   // 재학 중: 학력이 대학·대학원이면 대학교 (엔진 stageOf 의 대학생 UNIV 와 같은 조건)
   if (life.schoolStatus === 'ENROLLED') return life.eduLevel === 'UNI' || life.eduLevel === 'GRAD' ? 'univ' : 'school';
   if (life.jobStatus === 'EMPLOYED') return workPlaceOf(life); // 교사 → 학교, 의사·간호사 → 보건소 …
+  if (isJobless(life)) return 'work'; // 12/30: 일을 찾는 중이면 일터 자리의 고용센터로
   if (life.jobStatus === 'RETIRED' || life.currentAge >= 60) return 'park'; // 은퇴·어르신: 공원 (예전 마을회관)
   return 'home';
 }
@@ -108,7 +144,7 @@ export function placeOf(life) {
 // ───────── 우리 집 모양 (가정형편·내 집·독립) ─────────
 
 // 집 종류 이름 (우리 집 화면 설명에 사용)
-export const HOUSE_KINDS = { parents: '부모님 집', own: '내 집', rent: '셋집', prison: '교도소', barracks: '군 부대' };
+export const HOUSE_KINDS = { parents: '부모님 집', own: '내 집', rent: '셋집', prison: '교도소', barracks: '군 부대', navy: '해군 기지', airbase: '공군 기지', care: '요양원', refugee: '피난촌' };
 
 // 가진 물건 코드 목록 (서버 owns: 'CAR,TV,HOUSE' → ['CAR', 'TV', 'HOUSE'])
 export function ownsOf(life) {
@@ -130,7 +166,10 @@ function rankTier(rank) {
 export function houseOf(life) {
   if (!life) return { tier: 3, kind: 'parents' };
   if (life.jobStatus === 'PRISON') return { tier: 1, kind: 'prison' }; // 수감 중 (위험한 제안 실패)
-  if (inBarracks(life)) return { tier: 3, kind: 'barracks' };          // 현역 복무 중
+  const svc = svcKind(life);
+  if (svc) return { tier: 3, kind: svc === 'N' ? 'navy' : svc === 'F' ? 'airbase' : 'barracks' }; // 현역 복무 중 (12/30: 해군 · 공군 따로)
+  if (life.atWar) return { tier: 1, kind: 'refugee' };                  // 12/30: 올해 전쟁 중 (엔진 atWar)
+  if (ownsOf(life).includes('CARE_SELF')) return { tier: 3, kind: 'care' }; // 12/30: 요양원에 들어감 (엔진 OWNS CARE_SELF)
   const born = Math.min(5, Math.max(1, Math.round(life.wealthClass || 3)));
   const owns = ownsOf(life);
   const mine = owns.includes('HOUSE');
@@ -146,15 +185,17 @@ export function houseOf(life) {
 
 // 현역 복무 중: owns 의 'SVC-ON-전역나이-종류-개월' (엔진 병역), 종류 S(보충역)는 집에서 출퇴근이라 제외
 //   find: 'SVC-ON-' 으로 시작하는 첫 번째 것 / split('-')[3]: 종류 A 육군 · N 해군 · F 공군 · S 보충역
-function inBarracks(life) {
+// 현역 복무 종류: 'A' 육군 · 'N' 해군 · 'F' 공군 (엔진 토큰 SVC-ON-끝나는나이-종류-개월), 보충역(S)·복무 중 아님은 null
+function svcKind(life) {
   const tok = ownsOf(life).find((s) => s.startsWith('SVC-ON-'));
-  return !!tok && tok.split('-')[3] !== 'S';
+  const k = tok ? tok.split('-')[3] : null;
+  return k && k !== 'S' ? k : null;
 }
 
 // 반려동물: owns 의 'PET-종류-이름-들인나이-수명' (엔진 C06) → { kind: 'd' 강아지 | 'c' 고양이, name }
 //   작은 동물 토큰(PET-h 등)이 앞에 있어도 강아지·고양이 토큰을 우선 찾음 (하이픈 이름 포함 방어)
 export function petOf(life) {
-  const tok = ownsOf(life).find((s) => /^PET-[dc]-/.test(s));
+  const tok = ownsOf(life).find((s) => /^PET-[dchrbf]-/.test(s)); // d 강아지 · c 고양이 · h 햄스터 · r 토끼 · b 앵무새 · f 물고기 (12/30: 전부 집에 나타남)
   if (!tok) return null;
   const parts = tok.split('-');
   const kind = parts[1];
@@ -179,7 +220,7 @@ export function homeFamily(life, house = houseOf(life)) {
   const out = [];
   const age = life.currentAge;
   const fam = life.family || [];
-  if (house.kind === 'prison' || house.kind === 'barracks') return []; // 교도소·군 부대엔 가족 없음
+  if (['prison', 'barracks', 'navy', 'airbase', 'care'].includes(house.kind)) return []; // 교도소·군 부대·요양원엔 가족 없음 (피난촌은 가족과 함께)
   const withParents = house.kind === 'parents';
   let kid = 0;
   let sib = 0;

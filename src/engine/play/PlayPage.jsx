@@ -26,7 +26,7 @@ import { diaryEntry } from './diaryVoice';
 import { Px, W, H } from '../film/px/pxCore';
 import { hobby as hobbyScene, HOBBY_FOCUS, HOBBY_BAND } from '../film/px/pxHobby';
 import { playSceneCtx, lineScene, cleanText } from '../film/filmPlan';
-import { placeOf, THEMES, COUNTRIES, houseOf, vehicleOf, homeFamily, petOf } from '../village/villageData';
+import { placeOf, THEMES, COUNTRIES, houseOf, vehicleOf, homeFamily, petOf, isJobless, isSevere, workJobName } from '../village/villageData';
 import { survivalCurve } from './lifeCurve';
 import useBgm from './useBgm';
 import ShopSheet from './ShopSheet';
@@ -951,7 +951,7 @@ function PlayPage() {
             <ChatVillage countryCode={life.currentCountry} age={life.currentAge} gender={life.gender}
               place={placeOf(life)} urban={life.isUrban === 'Y'} family={homeFamily(life)}
               house={houseOf(life)} vehicle={vehicleOf(life)} costume={mergedWear}
-              industry={life.jobIndustry} pet={petOf(life)} happiness={life.happiness} />
+              industry={life.jobIndustry} jobName={workJobName(life)} jobless={isJobless(life)} severe={isSevere(life)} pet={petOf(life)} happiness={life.happiness} />
             {/* 마을(같은 나라 접속) 바로 아래: 비회원 안내 한 줄 */}
             {guestToken && (
               <p className="dk-world-guest" role="note">
