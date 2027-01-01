@@ -1,0 +1,16 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "now.nextlife.app",
+      "sha256_cert_fingerprints": [
+        "70:29:DE:E3:33:0A:21:9D:CC:2F:C6:C4:71:A2:C7:EA:7F:36:76:C6:F3:91:A2:90:31:2B:1C:42:16:B0:FD:AB",
+        "34:89:C0:A5:89:B6:81:96:03:1C:94:EF:38:E7:A1:F6:C2:6F:30:96:54:9A:67:FF:5A:52:A7:AA:28:84:54:6A",
+        "CF:DC:EC:40:DB:97:C0:F3:C2:ED:22:01:5C:75:12:11:87:77:91:13:9B:FF:E7:FB:05:59:FC:CC:6B:5A:36:6C"
+      ]
+    }
+  }
+]

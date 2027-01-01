@@ -26,6 +26,7 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return; // API · 지도 · 외부 글꼴은 그대로
+  if (url.pathname.startsWith('/.well-known/')) return; // TWA Digital Asset Links 검증 파일은 캐시하지 않음
 
   // 화면 이동 (/, /play, /result/123 ...) : 네트워크 먼저, 끊기면 저장된 index.html (정상 HTML 응답만 캐시)
   if (req.mode === 'navigate') {
